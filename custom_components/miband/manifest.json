@@ -7,6 +7,7 @@
       "service_data_uuid": "0000fe95-0000-1000-8000-00805f9b34fb"
     }
   ],
+  "categories": ["health_wellbeing"],
   "codeowners": ["@Jc2k", "@Ernst79", "@lzghzr"],
   "config_flow": true,
   "dependencies": ["bluetooth_adapters"],
