@@ -1,7 +1,6 @@
 {
   "domain": "miband",
   "name": "MiBand",
-  "version": "0.3.7",
   "bluetooth": [
     {
       "connectable": false,
@@ -12,7 +11,8 @@
   "config_flow": true,
   "dependencies": ["bluetooth_adapters"],
   "documentation": "https://github.com/lzghzr/ha_miband",
-  "issue_tracker": "https://github.com/lzghzr/ha_miband/issues",
   "integration_type": "device",
-  "iot_class": "local_push"
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/lzghzr/ha_miband/issues",
+  "version": "1.0.0"
 }
