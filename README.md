@@ -4,7 +4,7 @@
 
 ## 安装
 
-在 Home Assistant **2026.11 及以后**，打开「设置 → Marketplace」，从链接添加 `lzghzr/ha_miband`，再选择 MiBand 安装。已安装的用户直接更新，重启 HA 后原设备和实体会继续使用。
+**Home Assistant 2026.11 及以后**：[在 Marketplace 中打开 MiBand](https://my.home-assistant.io/redirect/marketplace_repository/?owner=lzghzr&repository=ha_miband&category=integration)，按提示添加仓库并安装。已安装的用户直接更新，重启 HA 后原设备和实体会继续使用。
 
 在较早的受支持版本（2026.3–2026.10）可通过 HACS 安装。若手动安装，将本仓库的 `custom_components/miband/` 复制到 HA 配置目录的 `custom_components/` 下，然后重启 HA。
 
