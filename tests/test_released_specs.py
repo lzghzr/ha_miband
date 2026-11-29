@@ -50,14 +50,20 @@ class ReleasedSpecs(unittest.TestCase):
         before = specs.snapshot(DOC)
         changed = copy.deepcopy(DOC)
         changed["services"][0]["properties"][0]["value-list"][0].update(description="Mute On")
-        diff = specs.compare(before, specs.snapshot(changed), {0x6669: "eiid1105"})
+        parsers = {0x6669: "eiid1105"}
+        diff = specs.compare(before, specs.snapshot(changed), parsers,
+                             specs.decoder_examples({MODEL: before}, parsers))
         self.assertEqual(diff["changed"], ["0x6669"])
         self.assertEqual(diff["details"]["0x6669"][0]["field"], "arguments/0/values/2")
         self.assertEqual(diff["unknown_objectids"], [])
+        self.assertEqual(diff["incompatible_objects"], {"0x6669": [
+            {"field": "arguments/0/values/2", "from": "No Disturb On", "to": "Mute On"},
+        ]})
         md = spec_issue.body({MODEL: diff})
         self.assertIn("No Disturb On", md)
         self.assertIn("Mute On", md)
         self.assertIn("0x6669", md)
+        self.assertIn("与解析器已审核规格不兼容", md)
 
     def test_registered_entity_tables_match_all_reviewed_models(self):
         baseline = json.loads(specs.BASELINE.read_bytes())
@@ -66,11 +72,13 @@ class ReleasedSpecs(unittest.TestCase):
                      and isinstance(node.target, ast.Name) and node.target.id == "DEVICE_TYPES")
         registered = {key.value: entry for key, entry in zip(table.keys, table.values)}
         parsers = pipeline.load_xiaomi_objectid_dict()
+        examples = specs.decoder_examples(baseline, parsers)
         entries = {pid: d for pid, d in pipeline.load_device_entries().items() if pid}
         self.assertEqual({d["model"] for d in entries.values()}, set(baseline))
         for pid, entry in entries.items():
             with self.subTest(model=entry["model"]):
                 objects = baseline[entry["model"]]["objects"]
+                self.assertEqual(specs.incompatible_objects(objects, parsers, examples), {})
                 known = {int(oid, 16): parsers.get(int(oid, 16)) for oid in objects}
                 binary, events, sensors, unknown = pipeline.objectid_to_entry(known, objects)
                 self.assertFalse(unknown)
@@ -94,11 +102,11 @@ class ReleasedSpecs(unittest.TestCase):
         service["events"][0]["arguments"].append(2)
         new = copy.deepcopy(old)
         new["services"][0]["events"][0]["arguments"].reverse()
-        self.assertEqual(specs.compare(specs.snapshot(old), specs.snapshot(new), {})["changed"],
+        self.assertEqual(specs.compare(specs.snapshot(old), specs.snapshot(new), {}, {})["changed"],
                          ["0x6669"])
         del new["services"][0]["events"]
         new["services"][0]["actions"] = [dict(service["events"][0])]
-        self.assertEqual(specs.compare(specs.snapshot(old), specs.snapshot(new), {})["removed"],
+        self.assertEqual(specs.compare(specs.snapshot(old), specs.snapshot(new), {}, {})["removed"],
                          ["0x6669"])
 
     def test_known_released_404_not_misclassified(self):
@@ -116,9 +124,9 @@ class ReleasedSpecs(unittest.TestCase):
         entries = {PID: {"model": MODEL}}
         previous = specs.snapshot(DOC)
         with self.assertRaisesRegex(ValueError, MODEL):
-            specs.audit(entries, {}, {MODEL: previous}, {}, Mock())
+            specs.audit(entries, {}, {MODEL: previous}, {}, {}, Mock())
         direct = dict(previous, source="direct")
-        actual = specs.audit(entries, INDEX, {MODEL: direct}, {}, Mock(return_value=DOC))
+        actual = specs.audit(entries, INDEX, {MODEL: direct}, {}, {}, Mock(return_value=DOC))
         self.assertEqual(actual["changes"][MODEL]["from_source"], "direct")
         self.assertEqual(actual["changes"][MODEL]["to_source"], "released")
 
@@ -208,6 +216,67 @@ class ReleasedSpecs(unittest.TestCase):
         self.assertEqual(saved[row["model"]], candidate[row["model"]])
         self.assertEqual(candidate[MODEL], specs.snapshot(DOC))
         self.assertEqual(get.call_count, 2)
+
+    def test_wire_shape_checks_order_and_accepts_reviewed_enum_subsets(self):
+        base = json.loads(specs.BASELINE.read_bytes())
+        parsers = pipeline.load_xiaomi_objectid_dict()
+        examples = specs.decoder_examples(base, parsers)
+        objects = copy.deepcopy(base[MODEL]["objects"])
+        mode = objects["0x6669"]["arguments"][0]
+        mode["values"] = {"2": ["No Disturb On", "新中文文案"]}
+        self.assertEqual(specs.incompatible_objects(objects, parsers, examples), {})
+
+        objects["0x525B"]["arguments"].reverse()
+        mode["format"] = "uint16"
+        conflicts = specs.incompatible_objects(objects, parsers, examples)
+        self.assertEqual(set(conflicts), {"0x525B", "0x6669"})
+        self.assertIn("arguments/0/type", {row["field"] for row in conflicts["0x525B"]})
+        self.assertEqual(conflicts["0x6669"], [
+            {"field": "arguments/0/format", "from": "uint8", "to": "uint16"},
+        ])
+
+    def test_wire_conflict_does_not_write_table_or_mark_unsupported(self):
+        parsers = {0x4810: "eiid1016"}
+        existing = {"pd_id": PID, "model": MODEL, "pd_name": "Band 10"}
+        new = {"pd_id": PID + 1, "model": "new.watch.model", "pd_name": "New"}
+        urn = URN.replace("miwear-o66cn", "new-model")
+        index = {**INDEX, new["model"]: [{"version": 2, "type": urn}]}
+        sleep = {"type": URN, "services": [{"iid": 2, "type": DOC["services"][0]["type"],
+                 "properties": [{"iid": 1016,
+                                 "type": "urn:miot-spec-v2:property:sleep-state:000000C9:miwear-o66cn:1",
+                                 "format": "uint8", "value-list": [
+                                     {"value": 0, "description": "Fall Asleep"},
+                                     {"value": 1, "description": "Awake"}]}]}]}
+        base = {MODEL: specs.snapshot(sleep)}
+        incompatible = copy.deepcopy(sleep)
+        values = incompatible["services"][0]["properties"][0]["value-list"]
+        values[0]["description"], values[1]["description"] = values[1]["description"], values[0]["description"]
+        original = (COMPONENT / "device.py").read_bytes()
+        for drift_in in (MODEL, new["model"]):
+            with self.subTest(model=drift_in), tempfile.TemporaryDirectory() as td:
+                def get(u):
+                    mismatch = u == (URN if drift_in == MODEL else urn)
+                    return dict(incompatible if mismatch else sleep, type=u)
+
+                directory = Path(td)
+                result, saved, _, _ = self.run_week(
+                    base, {PID: existing}, [new], index, Mock(side_effect=get), parsers,
+                    apply=True, directory=directory,
+                )
+                self.assertEqual(result["exit_code"], 0)
+                self.assertTrue(result["needs_manual_work"])
+                self.assertEqual(result["unsupported"], [])
+                self.assertFalse((directory / "state.json").exists())
+                self.assertEqual((directory / "device.py").read_bytes(), original)
+                self.assertEqual(saved, base)
+                if drift_in == MODEL:
+                    record = result["existing_specs"]["changes"][MODEL]
+                else:
+                    record = result["supported"][0]
+                    self.assertIn("Fall Asleep", spec_issue.new_device_body([record], ""))
+                self.assertEqual(record["unknown_objectids"], [])
+                self.assertEqual(record["incompatible_objects"]["0x4810"][0],
+                                 {"field": "values/0", "from": "Fall Asleep", "to": "Awake"})
 
     def test_released_fetch_failure_stops_before_discovery(self):
         base = {MODEL: specs.snapshot(DOC)}

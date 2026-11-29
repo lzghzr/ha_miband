@@ -142,8 +142,11 @@ jobs:
           def zh(d):
               return d.get("pd_name_zh") or d["model"]
 
-          supported = [d for d in r["supported"] if not d["unknown_objectids"]]
-          manual = [d for d in r["supported"] if d["unknown_objectids"]]
+          def needs_review(d):
+              return d["unknown_objectids"] or d["incompatible_objects"]
+
+          supported = [d for d in r["supported"] if not needs_review(d)]
+          manual = [d for d in r["supported"] if needs_review(d)]
           unsupported = [d for d in r["unsupported"]
                          if d["reason"] in ("not_registered", "no_objectids")]
           already = [d for d in r["unsupported"] if d["reason"] == "already_recorded"]
@@ -250,49 +253,28 @@ jobs:
             gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/issue-unsupported.md"
           fi
 
-      - name: 需人工补全 objectid → issue
+      - name: 新设备广播对象待核验 → issue
         if: steps.rep.outputs.has_new_manual == 'true' && env.DRY_RUN != '1'
         run: |
           set -euo pipefail
-          python3 - "$RUNNER_TEMP/report.json" "$RUNNER_TEMP/pipeline.log" \
-            > "$RUNNER_TEMP/issue-manual.md" <<'PY'
-          import json
-          import sys
-
-          with open(sys.argv[1], encoding="utf-8") as f:
-              r = json.load(f)
-
-          rows = [d for d in r["supported"] if d["unknown_objectids"]]
-          print("<!-- device-check:manual -->")
-          print("发现的新设备含**未识别的 objectid**，生成的 `DeviceEntry` 会缺少对应实体，"
-                "因此**本轮仓库零写入、未发版**。\n")
-          print("需按顺序补全三处，然后重跑：\n")
-          print("1. `custom_components/miband/parser.py` 的 `xiaomi_dataobject_dict` 加映射并实现 converter")
-          print("2. `.agents/skills/ha-miband-update/pipeline.py` 的 `FUNC_TO_CLASS` 加映射")
-          print("3. 需要时在 `custom_components/miband/const.py` 补枚举成员\n")
-          for d in rows:
-              print(f"### {d.get('pd_name_zh') or d['model']}（`{d['model']}`）\n")
-              for o in d["unknown_objectids"]:
-                  print(f"- `0x{o:04X}`")
-              print()
-          print("<!-- device-check:stable:end -->")
-          print("<details><summary>流水线日志</summary>\n")
-          print("```")
-          print(open(sys.argv[2], encoding="utf-8").read().strip())
-          print("```")
-          print("\n</details>")
-          PY
-          export TITLE="[设备更新] 新设备需要人工补全 parser.py"
-          num=$(gh issue list --state open --search "$TITLE in:title" \
-                --json number,title \
-                --jq '.[] | select(.title == env.TITLE) | .number' | head -n1)
+          python3 .github/scripts/spec_issue.py "$RUNNER_TEMP/report.json" \
+            --new-devices "$RUNNER_TEMP/pipeline.log" > "$RUNNER_TEMP/issue-manual.md"
+          export TITLE="[设备更新] 新设备的广播对象待核验"
+          find_issue() {
+            SEARCH_TITLE="$1" gh issue list --state open --search "$1 in:title" \
+              --json number,title --jq '[.[] | select(.title == env.SEARCH_TITLE)][0].number // empty'
+          }
+          num=$(find_issue "$TITLE")
+          if [ -z "$num" ]; then
+            num=$(find_issue "[设备更新] 新设备需要人工补全 parser.py")
+          fi
           if [ -n "$num" ]; then
             stable() { sed -n '/<!-- device-check:manual -->/,/<!-- device-check:stable:end -->/p' "$1"; }
             gh issue view "$num" --json body --jq .body > "$RUNNER_TEMP/existing-manual.md"
             if stable "$RUNNER_TEMP/existing-manual.md" | diff -q - <(stable "$RUNNER_TEMP/issue-manual.md") >/dev/null; then
               echo "issue #$num 设备清单未变化，跳过"
             else
-              gh issue edit "$num" --body-file "$RUNNER_TEMP/issue-manual.md"
+              gh issue edit "$num" --title "$TITLE" --body-file "$RUNNER_TEMP/issue-manual.md"
               echo "issue #$num 设备清单有变化，已更新正文"
             fi
           else

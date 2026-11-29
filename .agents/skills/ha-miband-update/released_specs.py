@@ -110,7 +110,59 @@ def differences(before, after, path=""):
     return [{"field": path.lstrip("/"), "from": before, "to": after}]
 
 
-def compare(previous, current, parsers):
+def decoder_examples(baseline, parsers):
+    """Index reviewed objects by converter so aliases share the same reference."""
+    examples = {}
+    for spec in baseline.values():
+        for oid, obj in spec["objects"].items():
+            if converter := parsers.get(int(oid, 16)):
+                examples.setdefault(converter, []).append(obj)
+    return examples
+
+
+def wire_fields(obj):
+    return obj["arguments"] if obj["kind"] == "event" else [obj]
+
+
+def wire_shape(obj):
+    shape = {key: obj[key] for key in ("kind", "type")}
+    if obj["kind"] == "event":
+        shape["arguments"] = [{k: f[k] for k in ("type", "format")} for f in wire_fields(obj)]
+    else:
+        shape["format"] = obj["format"]
+    return shape
+
+
+def incompatible_objects(objects, parsers, examples):
+    """Report mismatched layouts and conflicting meanings of reviewed enum values."""
+    def enum_label(value):
+        return " ".join(value.split()).casefold()
+
+    conflicts = {}
+    for oid, obj in sorted(objects.items()):
+        reviewed = examples.get(parsers.get(int(oid, 16)))
+        if not reviewed:
+            continue  # Unmapped IDs are reported separately; new converters have no reference yet.
+        shape = wire_shape(obj)
+        same_shape = [r for r in reviewed if wire_shape(r) == shape]
+        if not same_shape:
+            conflicts[oid] = differences(wire_shape(reviewed[0]), shape)
+            continue
+        rows = []
+        for pos, field in enumerate(wire_fields(obj)):
+            for value, (current, _) in field.get("values", {}).items():
+                expected = sorted({labels[0] for r in same_shape
+                                   if (labels := wire_fields(r)[pos].get("values", {}).get(value))})
+                if expected and enum_label(current) not in {enum_label(label) for label in expected}:
+                    path = f"arguments/{pos}/" if obj["kind"] == "event" else ""
+                    rows.append({"field": f"{path}values/{value}",
+                                 "from": expected[0] if len(expected) == 1 else expected, "to": current})
+        if rows:
+            conflicts[oid] = rows
+    return conflicts
+
+
+def compare(previous, current, parsers, examples):
     before = previous["objects"] if previous else {}
     after = current["objects"]
     added = sorted(after.keys() - before.keys())
@@ -123,10 +175,12 @@ def compare(previous, current, parsers):
             "details": {**{k: after[k]["type"] for k in added},
                         **{k: before[k]["type"] for k in removed},
                         **{k: differences(before[k], after[k]) for k in changed}},
-            "unknown_objectids": [k for k in added + changed if int(k, 16) not in parsers]}
+            "unknown_objectids": [k for k in added + changed if int(k, 16) not in parsers],
+            "incompatible_objects": incompatible_objects(
+                {k: after[k] for k in added + changed}, parsers, examples)}
 
 
-def audit(entries, index, baseline, parsers, get_instance, out=None):
+def audit(entries, index, baseline, parsers, examples, get_instance, out=None):
     models = sorted({v["model"] for pid, v in entries.items() if pid != 0})
     if not models:
         raise ValueError("device.py 中没有已支持型号")
@@ -153,7 +207,7 @@ def audit(entries, index, baseline, parsers, get_instance, out=None):
         except (OSError, KeyError, TypeError, ValueError) as e:
             raise ValueError(f"{model}: {e}") from e
         if previous != spec:
-            changes[model] = compare(previous, spec, parsers)
+            changes[model] = compare(previous, spec, parsers, examples)
             if out:
                 (out / (quote(model, safe="") + ".json")).write_text(
                     json.dumps(doc, ensure_ascii=False), encoding="utf-8")

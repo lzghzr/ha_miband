@@ -39,12 +39,12 @@ CI 支持:
     existing_specs    - 在库规格核对数量及逐型号变更（未请求核对时为 null）
     new_devices       - step1 发现的新设备
     supported         - 有有意义 objectid 的设备
-                        (unknown_objectids 非空 = 需人工补全, 不可自动发布)
+                        (unknown_objectids 或 incompatible_objects 非空 = 需人工核验)
     unsupported       - 确认无需入库的设备及原因
                         (not_registered / no_objectids / already_recorded)
     unreleased        - 目录已列出但规格未发布的设备，下轮重查
     fetch_failed      - 抓取失败、结论未知的设备(不得当作不支持)
-    needs_manual_work - 是否任意设备存在未识别 objectid
+    needs_manual_work - 是否有未识别对象或与现有解析不兼容的规格
     exit_code         - 与进程退出码一致
 
 校验: 对照上一次提交("新增 小米手环11"), 本流水线应能复现其 device.py 改动。
@@ -472,7 +472,12 @@ def main() -> int:
     existing = load_device_entries()
     objid_to_func = load_xiaomi_objectid_dict()
     index = None
-    baseline = None
+
+    @cache
+    def reviewed_specs():
+        baseline = json.loads(specs.BASELINE.read_text(encoding="utf-8"))
+        return baseline, specs.decoder_examples(baseline, objid_to_func)
+
     # A model can also appear as a new PID. Share the exact released document
     # across both consumers, but never reuse last week's response.
     get_instance = cache(specs.instance)
@@ -480,14 +485,16 @@ def main() -> int:
     if check_existing:
         try:
             index = specs.released_index()
-            baseline = json.loads(specs.BASELINE.read_text(encoding="utf-8"))
-            result = specs.audit(existing, index, baseline, objid_to_func, get_instance, args.spec_output)
+            baseline, examples = reviewed_specs()
+            result = specs.audit(existing, index, baseline, objid_to_func, examples, get_instance, args.spec_output)
         except (OSError, KeyError, TypeError, ValueError) as e:
             report["error"] = f"已有型号规格核对失败: {e}"
             print(report["error"], file=sys.stderr)
             return finish(2)
         report["existing_specs"] = result
-        report["needs_manual_work"] = any(c["unknown_objectids"] for c in result["changes"].values())
+        report["needs_manual_work"] = any(
+            c["unknown_objectids"] or c["incompatible_objects"] for c in result["changes"].values()
+        )
         print(f"[已有型号] 核对 {result['checked']} 个型号，{len(result['changes'])} 个规格有变化。")
         if args.only == "existing":
             return finish()
@@ -625,28 +632,35 @@ def main() -> int:
             )
         enroll_model = args.apply and not args.only and model not in existing_models
         try:
-            need_spec = enroll_model or check_existing or "eiid1105" in obj_dict.values()
-            spec = specs.snapshot(inst) if need_spec else None
-        except (KeyError, TypeError, ValueError) as e:
-            report["error"] = f"{model} 规格结构无效: {e}"
+            _, examples = reviewed_specs()
+            spec = specs.snapshot(inst)
+            conflicts = specs.incompatible_objects(spec["objects"], obj_dict, examples)
+        except (OSError, KeyError, TypeError, ValueError) as e:
+            report["error"] = f"{model} 规格或审核基线读取失败: {e}"
             return finish(2)
-        binary, event, sensor, unknown = objectid_to_entry(obj_dict, spec["objects"] if spec else None)
-        if unknown:
+        for oid in conflicts:
+            del obj_dict[int(oid, 16)]
+        binary, event, sensor, unknown = objectid_to_entry(obj_dict, spec["objects"])
+        if unknown or conflicts:
             report["needs_manual_work"] = True
+        if unknown:
             print(
                 f"    ⚠ 存在 {len(unknown)} 个未识别的 objectid, "
                 f"需要人工补全 parser.py: {['0x%04X' % u for u in unknown]}"
             )
-        if enroll_model and not unknown:
+        if conflicts:
+            print(f"    ⚠ 与解析器已审核规格不兼容，需人工核验: {', '.join(conflicts)}")
+        if enroll_model and not (unknown or conflicts):
             enroll[model] = spec
             if not specs.latest(index, model):
                 enroll[model]["source"] = "direct"
-        d.update(binary=binary, event=event, sensor=sensor, unknown=unknown)
+        d.update(binary=binary, event=event, sensor=sensor)
         analyzed.append(d)
         report["supported"].append({
             "pd_id": d["pd_id"], "model": model,
             "pd_name_zh": d["pd_name_zh"], "pd_name_en": d["pd_name_en"],
             "unknown_objectids": sorted(unknown),
+            "incompatible_objects": conflicts,
         })
 
     # 确认无需入库的设备: 记入 not_supported(原因) + known_devices(跳过清单)。
@@ -708,9 +722,7 @@ def main() -> int:
         report["error"] = f"生成的设备表语法错误: {e}"
         return finish(1)
     try:
-        if enroll and baseline is None:
-            baseline = json.loads(specs.BASELINE.read_text(encoding="utf-8"))
-        apply_entries(src, (enroll | baseline) if enroll else None)
+        apply_entries(src, (enroll | reviewed_specs()[0]) if enroll else None)
         if enroll and args.spec_output:
             candidate = args.spec_output / "candidate.json"
             specs.save_snapshot(candidate, json.loads(candidate.read_text(encoding="utf-8")) | enroll)
