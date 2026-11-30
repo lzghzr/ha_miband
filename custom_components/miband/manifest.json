@@ -15,5 +15,10 @@
   "integration_type": "device",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/lzghzr/ha_miband/issues",
-  "version": "1.0.0"
+  "requirements": [
+    "bluetooth-sensor-state-data==1.9.0",
+    "pycryptodomex==3.24.1",
+    "sensor-state-data==2.20.0"
+  ],
+  "version": "1.0.1"
 }

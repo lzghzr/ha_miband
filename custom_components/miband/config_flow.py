@@ -8,6 +8,7 @@ from dataclasses import asdict
 from typing import Any
 
 import voluptuous as vol
+from aiohttp import ClientSession
 
 from homeassistant.components.bluetooth import (
     BluetoothScanningMode,
@@ -18,7 +19,12 @@ from homeassistant.components.bluetooth import (
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_ADDRESS, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.data_entry_flow import AbortFlow
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
+from homeassistant.helpers.selector import (
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 
 from .cloud import (
     XiaomiCloudBLEDevice,
@@ -47,6 +53,12 @@ class Discovery:
 
 def _title(discovery_info: BluetoothServiceInfo, device: DeviceData) -> str:
     return device.title or device.get_device_name() or discovery_info.name
+
+
+def _release_cloud_session(session: ClientSession) -> None:
+    """Discard login cookies without closing Home Assistant's shared connector."""
+    session.cookie_jar.clear()
+    session.detach()
 
 
 class MiBandConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -140,11 +152,11 @@ class MiBandConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         description_placeholders: dict[str, str] = {}
         if user_input is not None:
-            session = async_get_clientsession(self.hass)
-            fetcher = XiaomiCloudTokenFetch(
-                user_input[CONF_USERNAME], user_input[CONF_PASSWORD], session
-            )
+            session = async_create_clientsession(self.hass, auto_cleanup=False)
             try:
+                fetcher = XiaomiCloudTokenFetch(
+                    user_input[CONF_USERNAME], user_input[CONF_PASSWORD], session
+                )
                 device_details = await fetcher.get_device_info(
                     self._discovery_info.address
                 )
@@ -163,6 +175,8 @@ class MiBandConfigFlow(ConfigFlow, domain=DOMAIN):
                         {"bindkey": device_details.bindkey}
                     )
                 errors = {"base": "api_device_not_found"}
+            finally:
+                _release_cloud_session(session)
 
         user_input = user_input or {}
         return self.async_show_form(
@@ -173,7 +187,9 @@ class MiBandConfigFlow(ConfigFlow, domain=DOMAIN):
                     vol.Required(
                         CONF_USERNAME, default=user_input.get(CONF_USERNAME)
                     ): str,
-                    vol.Required(CONF_PASSWORD): str,
+                    vol.Required(CONF_PASSWORD): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                    ),
                 }
             ),
             description_placeholders={
@@ -190,18 +206,23 @@ class MiBandConfigFlow(ConfigFlow, domain=DOMAIN):
         # Re-entering this step must show the QR code for the task already polling.
         async with self._qrcode_init_lock:
             if self._login_task is None:
-                session = async_get_clientsession(self.hass)
-                fetcher = XiaomiCloudTokenFetch(session=session)
+                session = async_create_clientsession(self.hass, auto_cleanup=False)
                 try:
+                    fetcher = XiaomiCloudTokenFetch(session=session)
                     self._login_qrcode = await fetcher.get_login_qrcode()
+                    self._login_task = self.hass.async_create_task(
+                        fetcher.get_device_info(self._discovery_info.address)
+                    )
                 except XiaomiCloudInvalidAuthenticationException as ex:
                     _LOGGER.debug("Failed to connect to MI API: %s", ex, exc_info=True)
                     raise AbortFlow(
                         "api_error", description_placeholders={"error_detail": str(ex)}
                     ) from ex
-
-                self._login_task = self.hass.async_create_task(
-                    fetcher.get_device_info(self._discovery_info.address)
+                finally:
+                    if self._login_task is None:
+                        _release_cloud_session(session)
+                self._login_task.add_done_callback(
+                    lambda _: _release_cloud_session(session)
                 )
 
         task = self._login_task
