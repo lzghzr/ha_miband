@@ -59,6 +59,168 @@
       "model": "miwear.watch.q69cn",
       "pd_name_zh": "REDMI 手环 4",
       "pd_name_en": "REDMI Smart Band 4"
+    },
+    "2488": {
+      "pd_id": 2488,
+      "model": "mijia.watch.band01hktw",
+      "pd_name_zh": "小米手环4C",
+      "pd_name_en": "Mi Smart Band 4C"
+    },
+    "2490": {
+      "pd_id": 2490,
+      "model": "mijia.watch.band01in",
+      "pd_name_zh": "Redmi 手环",
+      "pd_name_en": "Redmi Smart Band"
+    },
+    "2606": {
+      "pd_id": 2606,
+      "model": "mijia.watch.band01dist",
+      "pd_name_zh": "小米手环4C",
+      "pd_name_en": "Mi Smart Band 4C"
+    },
+    "2841": {
+      "pd_id": 2841,
+      "model": "mijia.watch.band01ee",
+      "pd_name_zh": "小米手环4C",
+      "pd_name_en": "Mi Smart Band 4C"
+    },
+    "2850": {
+      "pd_id": 2850,
+      "model": "midr.watch.sportsa",
+      "pd_name_zh": "小米手表Color 运动版",
+      "pd_name_en": "Mi Watch"
+    },
+    "2852": {
+      "pd_id": 2852,
+      "model": "midr.watch.dsi",
+      "pd_name_zh": "Mi Watch Revolve",
+      "pd_name_en": "Mi Watch Revolve"
+    },
+    "2894": {
+      "pd_id": 2894,
+      "model": "mijia.watch.band01me",
+      "pd_name_zh": "小米手环4C",
+      "pd_name_en": "Mi Smart Band 4C"
+    },
+    "3269": {
+      "pd_id": 3269,
+      "model": "mijia.watch.v1in",
+      "pd_name_zh": "Redmi 手表",
+      "pd_name_en": "Redmi Watch"
+    },
+    "3273": {
+      "pd_id": 3273,
+      "model": "midr.watch.sportsi",
+      "pd_name_zh": "Mi Watch Revolve Active",
+      "pd_name_en": "Mi Watch Revolve Active"
+    },
+    "3293": {
+      "pd_id": 3293,
+      "model": "mijia.watch.v1hktw",
+      "pd_name_zh": "小米手表 超值版",
+      "pd_name_en": "Mi Watch Lite"
+    },
+    "3294": {
+      "pd_id": 3294,
+      "model": "mijia.watch.v1dist",
+      "pd_name_zh": "小米手表  超值版",
+      "pd_name_en": "Mi Watch Lite"
+    },
+    "3932": {
+      "pd_id": 3932,
+      "model": "mijia.watch.v1la",
+      "pd_name_zh": "小米手表 超值版",
+      "pd_name_en": "Mi Watch Lite"
+    },
+    "3933": {
+      "pd_id": 3933,
+      "model": "mijia.watch.v1ru",
+      "pd_name_zh": "小米手表 超值版",
+      "pd_name_en": "Mi Watch Lite"
+    },
+    "4938": {
+      "pd_id": 4938,
+      "model": "midr.bracelet.k67",
+      "pd_name_zh": "Redmi Smart Band Pro",
+      "pd_name_en": "Redmi Smart Band Pro"
+    },
+    "5351": {
+      "pd_id": 5351,
+      "model": "midr.watch.k65a",
+      "pd_name_zh": "Redmi Watch 2 Lite",
+      "pd_name_en": "Redmi Watch 2 Lite"
+    },
+    "29600": {
+      "pd_id": 29600,
+      "model": "miwear.watch.p67glt",
+      "pd_name_zh": "小米手环10 Pro 陶瓷版",
+      "pd_name_en": "Xiaomi Smart Band 10 Pro Ceramic Edition"
+    },
+    "29601": {
+      "pd_id": 29601,
+      "model": "miwear.watch.p67gl",
+      "pd_name_zh": "小米手环10 Pro",
+      "pd_name_en": "Xiaomi Smart Band 10 Pro"
+    },
+    "32910": {
+      "pd_id": 32910,
+      "model": "miwear.watch.p65gln",
+      "pd_name_zh": "REDMI Watch 6 NFC",
+      "pd_name_en": "REDMI Watch 6 NFC"
+    },
+    "33343": {
+      "pd_id": 33343,
+      "model": "miwear.watch.p67gln",
+      "pd_name_zh": "小米手环10 Pro NFC版",
+      "pd_name_en": "Xiaomi Smart Band 10 Pro NFC"
+    },
+    "33740": {
+      "pd_id": 33740,
+      "model": "miwear.watch.q65bgl",
+      "pd_name_zh": "REDMI Watch 6 Lite",
+      "pd_name_en": "REDMI Watch 6 Lite"
+    },
+    "33741": {
+      "pd_id": 33741,
+      "model": "miwear.watch.q65agl",
+      "pd_name_zh": "REDMI Watch 6 Active",
+      "pd_name_en": "REDMI Watch 6 Active"
+    },
+    "34112": {
+      "pd_id": 34112,
+      "model": "miwear.watch.q63gl",
+      "pd_name_zh": "Xiaomi Watch S5 41mm",
+      "pd_name_en": "Xiaomi Watch S5 41mm"
+    },
+    "34750": {
+      "pd_id": 34750,
+      "model": "miwear.watch.q69gl",
+      "pd_name_zh": "Xiaomi Smart Band 11 Active",
+      "pd_name_en": "Xiaomi Smart Band 11 Active"
+    },
+    "34839": {
+      "pd_id": 34839,
+      "model": "miwear.watch.q66gl",
+      "pd_name_zh": "小米手环11",
+      "pd_name_en": "Xiaomi Smart Band 11"
+    },
+    "34840": {
+      "pd_id": 34840,
+      "model": "miwear.watch.q66gln",
+      "pd_name_zh": "小米手环11 NFC版",
+      "pd_name_en": "Xiaomi Smart Band 11 NFC"
+    },
+    "34841": {
+      "pd_id": 34841,
+      "model": "miwear.watch.q66glt",
+      "pd_name_zh": "小米手环11 陶瓷版",
+      "pd_name_en": "Xiaomi Smart Band 11 Ceramic Edition"
+    },
+    "34842": {
+      "pd_id": 34842,
+      "model": "miwear.watch.q66glu",
+      "pd_name_zh": "小米手环11 全金属版",
+      "pd_name_en": "Xiaomi Smart Band 11 Unibody Edition"
     }
   },
   "not_supported": {
@@ -130,6 +292,195 @@
       "model": "miwear.watch.q69cn",
       "pd_name_zh": "REDMI 手环 4",
       "pd_name_en": "REDMI Smart Band 4",
+      "reason": "no_objectids"
+    },
+    "2488": {
+      "pd_id": 2488,
+      "model": "mijia.watch.band01hktw",
+      "pd_name_zh": "小米手环4C",
+      "pd_name_en": "Mi Smart Band 4C",
+      "reason": "not_registered"
+    },
+    "2490": {
+      "pd_id": 2490,
+      "model": "mijia.watch.band01in",
+      "pd_name_zh": "Redmi 手环",
+      "pd_name_en": "Redmi Smart Band",
+      "reason": "not_registered"
+    },
+    "2606": {
+      "pd_id": 2606,
+      "model": "mijia.watch.band01dist",
+      "pd_name_zh": "小米手环4C",
+      "pd_name_en": "Mi Smart Band 4C",
+      "reason": "not_registered"
+    },
+    "2841": {
+      "pd_id": 2841,
+      "model": "mijia.watch.band01ee",
+      "pd_name_zh": "小米手环4C",
+      "pd_name_en": "Mi Smart Band 4C",
+      "reason": "not_registered"
+    },
+    "2850": {
+      "pd_id": 2850,
+      "model": "midr.watch.sportsa",
+      "pd_name_zh": "小米手表Color 运动版",
+      "pd_name_en": "Mi Watch",
+      "reason": "not_registered"
+    },
+    "2852": {
+      "pd_id": 2852,
+      "model": "midr.watch.dsi",
+      "pd_name_zh": "Mi Watch Revolve",
+      "pd_name_en": "Mi Watch Revolve",
+      "reason": "not_registered"
+    },
+    "2894": {
+      "pd_id": 2894,
+      "model": "mijia.watch.band01me",
+      "pd_name_zh": "小米手环4C",
+      "pd_name_en": "Mi Smart Band 4C",
+      "reason": "not_registered"
+    },
+    "3269": {
+      "pd_id": 3269,
+      "model": "mijia.watch.v1in",
+      "pd_name_zh": "Redmi 手表",
+      "pd_name_en": "Redmi Watch",
+      "reason": "not_registered"
+    },
+    "3273": {
+      "pd_id": 3273,
+      "model": "midr.watch.sportsi",
+      "pd_name_zh": "Mi Watch Revolve Active",
+      "pd_name_en": "Mi Watch Revolve Active",
+      "reason": "not_registered"
+    },
+    "3293": {
+      "pd_id": 3293,
+      "model": "mijia.watch.v1hktw",
+      "pd_name_zh": "小米手表 超值版",
+      "pd_name_en": "Mi Watch Lite",
+      "reason": "not_registered"
+    },
+    "3294": {
+      "pd_id": 3294,
+      "model": "mijia.watch.v1dist",
+      "pd_name_zh": "小米手表  超值版",
+      "pd_name_en": "Mi Watch Lite",
+      "reason": "not_registered"
+    },
+    "3932": {
+      "pd_id": 3932,
+      "model": "mijia.watch.v1la",
+      "pd_name_zh": "小米手表 超值版",
+      "pd_name_en": "Mi Watch Lite",
+      "reason": "not_registered"
+    },
+    "3933": {
+      "pd_id": 3933,
+      "model": "mijia.watch.v1ru",
+      "pd_name_zh": "小米手表 超值版",
+      "pd_name_en": "Mi Watch Lite",
+      "reason": "not_registered"
+    },
+    "4938": {
+      "pd_id": 4938,
+      "model": "midr.bracelet.k67",
+      "pd_name_zh": "Redmi Smart Band Pro",
+      "pd_name_en": "Redmi Smart Band Pro",
+      "reason": "not_registered"
+    },
+    "5351": {
+      "pd_id": 5351,
+      "model": "midr.watch.k65a",
+      "pd_name_zh": "Redmi Watch 2 Lite",
+      "pd_name_en": "Redmi Watch 2 Lite",
+      "reason": "not_registered"
+    },
+    "29600": {
+      "pd_id": 29600,
+      "model": "miwear.watch.p67glt",
+      "pd_name_zh": "小米手环10 Pro 陶瓷版",
+      "pd_name_en": "Xiaomi Smart Band 10 Pro Ceramic Edition",
+      "reason": "no_objectids"
+    },
+    "29601": {
+      "pd_id": 29601,
+      "model": "miwear.watch.p67gl",
+      "pd_name_zh": "小米手环10 Pro",
+      "pd_name_en": "Xiaomi Smart Band 10 Pro",
+      "reason": "no_objectids"
+    },
+    "32910": {
+      "pd_id": 32910,
+      "model": "miwear.watch.p65gln",
+      "pd_name_zh": "REDMI Watch 6 NFC",
+      "pd_name_en": "REDMI Watch 6 NFC",
+      "reason": "no_objectids"
+    },
+    "33343": {
+      "pd_id": 33343,
+      "model": "miwear.watch.p67gln",
+      "pd_name_zh": "小米手环10 Pro NFC版",
+      "pd_name_en": "Xiaomi Smart Band 10 Pro NFC",
+      "reason": "no_objectids"
+    },
+    "33740": {
+      "pd_id": 33740,
+      "model": "miwear.watch.q65bgl",
+      "pd_name_zh": "REDMI Watch 6 Lite",
+      "pd_name_en": "REDMI Watch 6 Lite",
+      "reason": "no_objectids"
+    },
+    "33741": {
+      "pd_id": 33741,
+      "model": "miwear.watch.q65agl",
+      "pd_name_zh": "REDMI Watch 6 Active",
+      "pd_name_en": "REDMI Watch 6 Active",
+      "reason": "no_objectids"
+    },
+    "34112": {
+      "pd_id": 34112,
+      "model": "miwear.watch.q63gl",
+      "pd_name_zh": "Xiaomi Watch S5 41mm",
+      "pd_name_en": "Xiaomi Watch S5 41mm",
+      "reason": "no_objectids"
+    },
+    "34750": {
+      "pd_id": 34750,
+      "model": "miwear.watch.q69gl",
+      "pd_name_zh": "Xiaomi Smart Band 11 Active",
+      "pd_name_en": "Xiaomi Smart Band 11 Active",
+      "reason": "no_objectids"
+    },
+    "34839": {
+      "pd_id": 34839,
+      "model": "miwear.watch.q66gl",
+      "pd_name_zh": "小米手环11",
+      "pd_name_en": "Xiaomi Smart Band 11",
+      "reason": "no_objectids"
+    },
+    "34840": {
+      "pd_id": 34840,
+      "model": "miwear.watch.q66gln",
+      "pd_name_zh": "小米手环11 NFC版",
+      "pd_name_en": "Xiaomi Smart Band 11 NFC",
+      "reason": "no_objectids"
+    },
+    "34841": {
+      "pd_id": 34841,
+      "model": "miwear.watch.q66glt",
+      "pd_name_zh": "小米手环11 陶瓷版",
+      "pd_name_en": "Xiaomi Smart Band 11 Ceramic Edition",
+      "reason": "no_objectids"
+    },
+    "34842": {
+      "pd_id": 34842,
+      "model": "miwear.watch.q66glu",
+      "pd_name_zh": "小米手环11 全金属版",
+      "pd_name_en": "Xiaomi Smart Band 11 Unibody Edition",
       "reason": "no_objectids"
     }
   }
