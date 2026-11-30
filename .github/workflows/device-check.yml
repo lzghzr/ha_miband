@@ -135,6 +135,9 @@ jobs:
           import pathlib
           import sys
 
+          sys.path.insert(0, ".github/scripts")
+          from spec_issue import changes_for_issue
+
           with open(sys.argv[1], encoding="utf-8") as f:
               r = json.load(f)
           out = pathlib.Path(sys.argv[2])
@@ -150,6 +153,8 @@ jobs:
           unsupported = [d for d in r["unsupported"]
                          if d["reason"] in ("not_registered", "no_objectids")]
           already = [d for d in r["unsupported"] if d["reason"] == "already_recorded"]
+          spec_changes = r["existing_specs"]["changes"]
+          spec_issues = changes_for_issue(spec_changes)
 
           (out / "names_supported.txt").write_text(
               "、".join(zh(d) for d in supported), encoding="utf-8")
@@ -157,9 +162,11 @@ jobs:
               "、".join(zh(d) for d in unsupported), encoding="utf-8")
 
           print(f"has_supported={'true' if supported else 'false'}")
-          print(f"has_spec_changes={'true' if r['existing_specs']['changes'] else 'false'}")
+          print(f"has_spec_changes={'true' if spec_issues else 'false'}")
           print(f"spec_count={int(r['existing_specs']['checked'])}")
-          print(f"spec_change_count={len(r['existing_specs']['changes'])}")
+          print(f"spec_change_count={len(spec_changes)}")
+          print(f"spec_issue_count={len(spec_issues)}")
+          print(f"rechecked_count={len(r['rechecked'])}")
           print(f"unreleased_count={len(r['unreleased'])}")
           print(f"has_manual={'true' if r['needs_manual_work'] else 'false'}")
           print(f"has_new_manual={'true' if manual else 'false'}")
@@ -214,7 +221,7 @@ jobs:
                   print("| {pd_id} | `{model}` | {zh} | {en} | {reason} |".format(
                       zh=d.get("pd_name_zh") or "", en=d.get("pd_name_en") or "", **d))
               print("\n原因含义：`not_registered` = miot-spec 未注册（HTTP 404）；"
-                    "`no_objectids` = 无 eiid>1000 的有意义对象。")
+                    "`no_objectids` = 无 eiid>1000 的有意义对象，后续周检会复查。")
               print("状态清单会在同一次运行的后续步骤写入 `known_devices.json`；"
                     "若本轮另有需人工补全的设备，则整轮零写入，清单下轮再登记。")
           if already:
@@ -286,8 +293,8 @@ jobs:
       - name: 提交"不支持设备"的状态
         if: >-
           steps.rep.outputs.has_manual != 'true' &&
-          (steps.rep.outputs.has_unsupported == 'true' ||
-           steps.rep.outputs.has_already == 'true') &&
+          steps.rep.outputs.has_supported != 'true' &&
+          steps.rep.outputs.has_unsupported == 'true' &&
           env.DRY_RUN != '1'
         run: |
           set -euo pipefail
@@ -331,7 +338,7 @@ jobs:
           print(f"manifest.json version -> {v}")
           PY
 
-          git add custom_components/miband/{device.py,manifest.json} "$SKILL/released_specs.json"
+          git add custom_components/miband/{device.py,manifest.json} "$SKILL"/{released_specs.json,known_devices.json}
           git commit -m "新增 $(cat "$RUNNER_TEMP/names_supported.txt")"
 
           # tag 必须指向本轮提交的 SHA：`--target main` 会被期间的人为推送带偏，
@@ -415,8 +422,9 @@ jobs:
             echo "- 流水线退出码：\`${{ steps.pipe.outputs.exit }}\`"
             printf '%s\n' "- 可入库：\`${{ steps.rep.outputs.has_supported }}\`｜需人工补全：\`${{ steps.rep.outputs.has_manual }}\`｜不支持：\`${{ steps.rep.outputs.has_unsupported }}\`｜待核验 pd_id：\`${{ steps.rep.outputs.has_already }}\`"
             if [ -n "${{ steps.rep.outputs.spec_count }}" ]; then
-              echo "- 已有型号：核对 ${{ steps.rep.outputs.spec_count }} 个，规格变更 ${{ steps.rep.outputs.spec_change_count }} 个。"
-              echo "- 新设备：${{ steps.rep.outputs.unreleased_count }} 个尚待规格发布，下周重查。"
+              echo "- 已有型号：核对 ${{ steps.rep.outputs.spec_count }} 个，规格差异 ${{ steps.rep.outputs.spec_change_count }} 个，其中需通知 ${{ steps.rep.outputs.spec_issue_count }} 个。"
+              echo "- 尚待规格发布：${{ steps.rep.outputs.unreleased_count }} 个，下周重查。"
+              echo "- 复查此前无广播对象的设备：${{ steps.rep.outputs.rechecked_count }} 个。"
             fi
             if [ -f "$RUNNER_TEMP/names_supported.txt" ]; then
               printf '%s\n' "- 入库设备：$(cat "$RUNNER_TEMP/names_supported.txt")"

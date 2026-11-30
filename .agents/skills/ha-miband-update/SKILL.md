@@ -16,6 +16,7 @@ description: 检查和更新 ha_miband 支持的小米手环、手表与 Redmi W
 | `new_devices` | 按 PID 发现的候选清单，不等于可入库。 |
 | `supported` | 只有 `unknown_objectids`、`incompatible_objects` 均为空且本轮无阻断，才能入库。 |
 | `unsupported`：`not_registered` / `no_objectids` | 目录缺项且直查 v1 返回 404，或无适用对象。正式周检更新不支持 issue 和状态，不因此单独发版。 |
+| `rechecked` | 复查目录内此前登记为 `no_objectids` 的设备。仍无对象只留报告；发现对象后走原入库或人工核验流程，成功入库时移除旧状态。 |
 | `unsupported`：`already_recorded` | 同一型号已有不支持记录，却出现新 PID。人工核对新 PID，不自动继承旧结论或登记新 PID。 |
 | `unreleased` | 目录只有未发布规格；不登记为不支持，下轮再查。 |
 | `needs_manual_work=true` | 有未知对象或与解析器不兼容的规格。正式周检更新相应 issue，整轮不提交、不发版。 |
@@ -59,7 +60,7 @@ git diff -- :/custom_components/miband/device.py released_specs.json known_devic
 python3 pipeline.py --only existing --spec-output /tmp/miband-specs --report /tmp/miband-spec-report.json
 ```
 
-`existing_specs.changes` 展示对象增删、参数类型与顺序、范围和枚举变化；版本号没变也会比对内容。查看 Actions 产物中的原始规格和 `specs/candidate.json`，对照 `released_specs.json` 审核。基线是已核对的规格，不等于集成已实现的功能。全部差异审核完才整体替换基线；只处理部分型号就只更新对应记录。下轮确认无差异后可关闭原 issue。周检不自动更新已有实体或推进它们的基线。
+`existing_specs.changes` 展示对象增删、参数类型与顺序、范围和枚举变化；版本号没变也会比对内容。枚举的英文含义未变、仅旧有中文 `comment` 未返回时，只在报告和原始规格保留差异。查看 Actions 产物中的原始规格和 `specs/candidate.json`，对照 `released_specs.json` 审核；保留已有中文注释。全部差异审核完才整体替换基线；只处理部分型号就只更新对应记录。下轮确认无应通知差异后可关闭原 issue。周检不自动更新已有实体或推进它们的基线。
 
 ## 处理待核验的广播对象
 
@@ -67,4 +68,4 @@ python3 pipeline.py --only existing --spec-output /tmp/miband-specs --report /tm
 - `incompatible_objects`：报告列出已审核定义和新规格。检查对象类型、字段格式、参数顺序和相同枚举值的含义。兼容的枚举子集和中文注释变化不拦入库。先核实差异，再决定是否更新映射或基线。
 - 模式事件（`eiid1105`）按本型号声明的枚举预建实体：0/1 是静音，2/3 是勿扰。
 
-`known_devices.json` 以 PID 的字符串为 JSON 键，以记录内的整数 `pd_id` 为准。`known_devices` 用于跳过已确认无需入库的 PID，`not_supported` 保留同一 PID 的原因及 model，用来发现同型号的新 PID。可入库设备由 `device.py` 过滤，不登记到这两个分区。
+`known_devices.json` 以 PID 的字符串为 JSON 键，以记录内的整数 `pd_id` 为准。`known_devices` 用于跳过已审核的 PID；`not_supported` 保留原因及 model，`no_objectids` 的原 PID 例外，继续复查。同型号出现另一个 PID 时仍需人工核验。已入库设备由 `device.py` 过滤。

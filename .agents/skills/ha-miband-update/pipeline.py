@@ -9,7 +9,7 @@
   step3 - generate:  根据有意义的 objectid 生成 device.py 的 DeviceEntry 代码块。
 
 持久化(由流水线自动读写更新, 单文件 known_devices.json, 两个分区):
-  known_devices  - 确认无需入库的设备(404/无有意义objectid), step1 据此跳过。
+  known_devices  - 已审核过的设备, step1 默认跳过；no_objectids 随周检复查。
   not_supported  - 不支持的设备明细及原因(not_registered=miot-spec 404,
                    no_objectids=无 eiid>1000 的有意义对象)。
   有有意义 objectid 但未 --apply 的设备不登记, 下次仍作为新设备出现,
@@ -17,8 +17,8 @@
 
 dry-run 不改设备表和已审核的规格基线:
   每次运行都重写 get_config_info_by_category*.json(抓取结果)。
-  step2 一旦确认某设备无需入库, 即便 dry-run 也会写入 known_devices.json,
-  以便下次运行跳过它(否则每跑一次都要重新报告同一台设备)。
+  step2 新确认无需入库的设备即便 dry-run 也会记入 known_devices.json；
+  已登记为 no_objectids 的设备复查仍无有效广播对象时不重复登记。
 
 抓取失败(网络/DNS/超时/非 404 状态码/无 services)与真实"未注册"严格区分:
   只有真的 HTTP 404 才登记 not_registered; 结论未知的设备本次不登记,
@@ -38,6 +38,7 @@ CI 支持:
   不要把中文控制台输出当判据。字段:
     existing_specs    - 在库规格核对数量及逐型号变更（未请求核对时为 null）
     new_devices       - step1 发现的新设备
+    rechecked         - 已登记为 no_objectids 的设备复查及结果
     supported         - 有有意义 objectid 的设备
                         (unknown_objectids 或 incompatible_objects 非空 = 需人工核验)
     unsupported       - 确认无需入库的设备及原因
@@ -446,6 +447,7 @@ def main() -> int:
     report = {
         "existing_specs": None,
         "new_devices": [],
+        "rechecked": [],
         "supported": [],
         "unsupported": [],
         "unreleased": [],
@@ -527,15 +529,14 @@ def main() -> int:
     not_supported = devices_state.setdefault("not_supported", {})
 
     # ---- step1 ----
-    # 只跳过"确认无需入库"的设备(known_devices 分区);
-    # 有有意义 objectid 但未 apply 的设备不在其中, 下次仍作为新设备出现。
-    known_pids = {v["pd_id"] for v in known.values()}
-    new_devices = step1_devices(
-        config_zh, config_en, set(existing) | known_pids
-    )
+    recheck_models = {v["pd_id"]: v["model"] for v in not_supported.values()
+                      if v["reason"] == "no_objectids"}
+    known_pids = {v["pd_id"] for v in known.values()} - recheck_models.keys()
+    candidates = step1_devices(config_zh, config_en, set(existing) | known_pids)
+    new_devices = [d for d in candidates if d["pd_id"] not in recheck_models]
     print(f"[step1] 配置中共 {len(existing)} 个已入库设备, "
-          f"{len(known_pids)} 个确认无需入库, 发现 {len(new_devices)} 个新设备:")
-    for d in new_devices:
+          f"发现 {len(new_devices)} 个新设备, {len(candidates) - len(new_devices)} 个待复查:")
+    for d in candidates:
         print(f"  0x{d['pd_id']:04X}  {d['model']:<28} en={d['pd_name_en']!r} zh={d['pd_name_zh']!r}")
     report["new_devices"] = [
         {
@@ -545,8 +546,8 @@ def main() -> int:
         for d in new_devices
     ]
 
-    if not new_devices:
-        print("  没有新增设备, 结束。")
+    if not candidates:
+        print("  没有待检查设备, 结束。")
         return finish()
 
     if args.only == "devices":
@@ -554,14 +555,11 @@ def main() -> int:
 
     # ---- step2 ----
     # 限制到指定 model(用于校验上一次提交时只处理 q66nfc)
-    targets = new_devices
-    if args.model:
-        targets = [d for d in new_devices if d["model"] == args.model]
-
     analyzed = []
     enroll = {}
     newly_unsupported = {}
     unsupported_models = {v["model"] for v in not_supported.values()}
+    rechecked_pids = set()
 
     def record_unsupported(d: dict, reason: str) -> None:
         report["unsupported"].append({
@@ -574,9 +572,13 @@ def main() -> int:
     def get_new_model(model):
         return fetch_instance(model, index, get_instance)
 
-    for d in targets:
+    for d in candidates:
         model = d["model"]
-        if model in unsupported_models:
+        if args.model and model != args.model:
+            continue
+        pid = d["pd_id"]
+        recheck = pid in recheck_models and recheck_models[pid] == model
+        if model in unsupported_models and not recheck:
             # 同一 model 换了个新 pd_id: 状态不会写, 下次仍会出现。
             # 标成 already_recorded, 让 CI 不要为它重复开 issue。
             print(f"\n[step2] 跳过 {model}: 已记录为不支持(already_recorded)。")
@@ -591,6 +593,9 @@ def main() -> int:
                 print(report["error"], file=sys.stderr)
                 return finish(2)
         inst, status = get_new_model(model)
+        if recheck:
+            receipt = {"pd_id": pid, "model": model, "result": status}
+            report["rechecked"].append(receipt)
         if status == "unreleased":
             report["unreleased"].append({"pd_id": d["pd_id"], "model": model})
             print(f"    {model} 的规格尚未发布，下次重查。")
@@ -601,6 +606,9 @@ def main() -> int:
             print(f"    ✗ {model} 抓取失败, 本次不登记(下次重试)。")
             continue
         if status == "not_registered":
+            if recheck:
+                print("    本轮未找到公开规格，保留原有记录，下周再查。")
+                continue
             # miot-spec 真实 404 -> 确认无需入库
             newly_unsupported[str(d["pd_id"])] = {
                 "pd_id": d["pd_id"], "model": model,
@@ -611,7 +619,12 @@ def main() -> int:
             print(f"    ⚠ {model} 未在 miot-spec 注册(HTTP 404), 已记入 not_supported。")
             continue
         objs = compute_objectids(inst)
+        if recheck:
+            receipt["result"] = "has_objectids" if objs else "no_objectids"
         if not objs:
+            if recheck:
+                print("    仍没有 eiid>1000 的有意义对象，下周再查。")
+                continue
             # 无有意义(eiid>1000)对象 -> 确认无需入库
             newly_unsupported[str(d["pd_id"])] = {
                 "pd_id": d["pd_id"], "model": model,
@@ -621,6 +634,8 @@ def main() -> int:
             record_unsupported(d, "no_objectids")
             print("    没有 eiid>1000 的有意义对象, 已记入 not_supported。")
             continue
+        if recheck:
+            rechecked_pids.add(pid)
         obj_dict = {}
         for o in objs:
             func = objid_to_func.get(o["objectid"])
@@ -665,7 +680,7 @@ def main() -> int:
 
     # 确认无需入库的设备: 记入 not_supported(原因) + known_devices(跳过清单)。
     # 有有意义 objectid 的设备(analyzed)不登记, apply 成功后由 device.py 过滤。
-    if newly_unsupported:
+    if newly_unsupported and not (report["needs_manual_work"] or report["fetch_failed"]):
         not_supported.update(newly_unsupported)
         for pid_str, info in newly_unsupported.items():
             known[pid_str] = {
@@ -723,6 +738,11 @@ def main() -> int:
         return finish(1)
     try:
         apply_entries(src, (enroll | reviewed_specs()[0]) if enroll else None)
+        if rechecked_pids:
+            for pid in rechecked_pids:
+                known.pop(str(pid), None)
+                not_supported.pop(str(pid))
+            save_json(DEVICES_JSON, devices_state)
         if enroll and args.spec_output:
             candidate = args.spec_output / "candidate.json"
             specs.save_snapshot(candidate, json.loads(candidate.read_text(encoding="utf-8")) | enroll)

@@ -18,10 +18,36 @@ def diff_lines(oid, rows):
         yield f"- `{oid}` {row['field']}：`{values[0]}` → `{values[1]}`"
 
 
+def missing_enum_comment(row):
+    before, after = row["from"], row["to"]
+    return (row["field"].split("/")[-2:-1] == ["values"]
+            and isinstance(before, list) and isinstance(after, list)
+            and len(before) == len(after) == 2
+            and before[0] == after[0] and bool(before[1]) and after[1] == "")
+
+
+def changes_for_issue(changes):
+    """Keep upstream comment omissions in the artifact, not the notification."""
+    result = {}
+    for model, change in changes.items():
+        details = dict(change["details"])
+        changed = []
+        for oid in change["changed"]:
+            rows = [row for row in details.pop(oid) if not missing_enum_comment(row)]
+            if rows:
+                details[oid] = rows
+                changed.append(oid)
+        if (changed or change["added"] or change["removed"]
+                or change["from"] != change["to"] or change["from_source"] != change["to_source"]
+                or change["unknown_objectids"] or change["incompatible_objects"]):
+            result[model] = dict(change, details=details, changed=changed)
+    return result
+
+
 def body(changes):
     lines = ["<!-- device-check:released-specs -->",
              "以下在库型号的已发布规格与审核基线不同。完整差异、变化型号的原始规格和候选基线见本次运行的 `device-check-output`。"]
-    for model, change in sorted(changes.items()):
+    for model, change in sorted(changes_for_issue(changes).items()):
         lines.append(f"\n### `{model}`：{link(change['from'])} → {link(change['to'])}")
         if change["from_source"] and change["from_source"] != change["to_source"]:
             lines.append("- 规格来源：原直查接口 → 已发布目录。")

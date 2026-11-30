@@ -65,6 +65,28 @@ class ReleasedSpecs(unittest.TestCase):
         self.assertIn("0x6669", md)
         self.assertIn("与解析器已审核规格不兼容", md)
 
+    def test_missing_enum_comments_stay_in_report_without_notification(self):
+        previous = specs.snapshot(DOC)
+        current = copy.deepcopy(DOC)
+        del current["services"][0]["properties"][0]["value-list"][0]["comment"]
+        parsers = {0x6669: "eiid1105"}
+        examples = specs.decoder_examples({MODEL: previous}, parsers)
+        diff = specs.compare(previous, specs.snapshot(current), parsers, examples)
+        self.assertEqual(diff["details"]["0x6669"], [{
+            "field": "arguments/0/values/2",
+            "from": ["No Disturb On", "开启勿扰模式"], "to": ["No Disturb On", ""],
+        }])
+        self.assertFalse(spec_issue.changes_for_issue({MODEL: diff}))
+        self.assertNotIn(MODEL, spec_issue.body({MODEL: diff}))
+
+        current["services"][0]["properties"][0]["value-list"][1]["description"] = "Mute Off"
+        mixed = specs.compare(previous, specs.snapshot(current), parsers, examples)
+        md = spec_issue.body({MODEL: mixed})
+        self.assertIn("Mute Off", md)
+        self.assertIn("与解析器已审核规格不兼容", md)
+        self.assertNotIn("开启勿扰模式", md)
+        self.assertEqual(len(mixed["details"]["0x6669"]), 2)
+
     def test_registered_entity_tables_match_all_reviewed_models(self):
         baseline = json.loads(specs.BASELINE.read_bytes())
         tree = ast.parse((COMPONENT / "device.py").read_text())
@@ -320,6 +342,61 @@ class ReleasedSpecs(unittest.TestCase):
                     self.assertEqual(result["unreleased"], [])
                     self.assertEqual(table.count("0x9999:"), 1)
                     self.assertEqual(saved, {**base, model: specs.snapshot(dict(DOC, type=urn))})
+
+    def test_recheck_no_objectids_without_repeat_issue_then_enroll(self):
+        model = "miwear.watch.p67glt"
+        pid = 29600
+        urn = URN.replace("miwear-o66cn", "miwear-p67glt")
+        row = {"pd_id": pid, "model": model, "pd_name": "Band 10 Pro"}
+        other = {"pd_id": pid + 1, "model": "midr.watch.dsi", "pd_name": "Mi Watch Revolve"}
+        alias = dict(row, pd_id=pid + 2)
+        state = {
+            "known_devices": {str(d["pd_id"]): d for d in (row, other)},
+            "not_supported": {str(pid): dict(row, reason="no_objectids"),
+                              str(other["pd_id"]): dict(other, reason="not_registered")},
+        }
+        index = {**INDEX, model: [{"version": 2, "type": urn}]}
+        base = {MODEL: specs.snapshot(DOC)}
+        no_objects = dict(DOC, type=urn, services=[
+            {**DOC["services"][0], "events": []},
+        ])
+        good = dict(DOC, type=urn)
+        unknown = copy.deepcopy(good)
+        unknown["services"][0]["events"][0]["iid"] += 1
+        with tempfile.TemporaryDirectory() as td:
+            directory = Path(td)
+            state_path = directory / "state.json"
+            pipeline.save_json(str(state_path), state)
+            before = state_path.read_bytes()
+            for doc, outcome, apply in ((no_objects, "no_objectids", True),
+                                        (unknown, "has_objectids", True),
+                                        (good, "has_objectids", False),
+                                        (good, "has_objectids", True)):
+                with self.subTest(outcome=outcome, apply=apply, unknown=doc is unknown):
+                    get = Mock(side_effect=lambda u: DOC if u == URN else doc)
+                    result, saved, _, _ = self.run_week(
+                        base, {PID: {"model": MODEL}}, [row, other, alias], index,
+                        get, {0x6669: "eiid1105"}, directory=directory, apply=apply,
+                    )
+                    self.assertEqual([call.args[0] for call in get.call_args_list], [URN, urn])
+                    self.assertEqual(result["rechecked"], [{"pd_id": pid, "model": model,
+                                                          "result": outcome}])
+                    self.assertEqual([d["pd_id"] for d in result["new_devices"]], [alias["pd_id"]])
+                    self.assertEqual([(d["pd_id"], d["reason"]) for d in result["unsupported"]],
+                                     [(alias["pd_id"], "already_recorded")])
+                    self.assertEqual(result["needs_manual_work"], doc is unknown)
+                    table = (directory / "device.py").read_text()
+                    if doc is good and apply:
+                        self.assertIn("0x73A0:", table)
+                        self.assertEqual(saved[model], specs.snapshot(good))
+                        self.assertEqual(list(json.loads(state_path.read_bytes())["not_supported"]),
+                                         [str(other["pd_id"])])
+                        self.assertEqual(list(json.loads(state_path.read_bytes())["known_devices"]),
+                                         [str(other["pd_id"])])
+                    else:
+                        self.assertNotIn("0x73A0:", table)
+                        self.assertEqual(state_path.read_bytes(), before)
+                        self.assertEqual(saved, base)
 
     def test_blocked_apply_preserves_device_table_and_baseline(self):
         good = {"model": "new.watch.good", "pd_id": 0x9999, "pd_name": "Good"}
