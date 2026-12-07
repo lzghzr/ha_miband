@@ -45,7 +45,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-          fetch-depth: 0 # 需要全部 tag 来推算版本号、生成 Full Changelog
+          fetch-depth: 0 # 需要全部 tag 来推算版本号及补发遗漏的 Release
 
       - uses: actions/setup-python@v5
         with:
@@ -94,7 +94,6 @@ jobs:
           fi
           echo "下一个版本: $next"
           echo "next=$next" >> "$GITHUB_OUTPUT"
-          echo "prev=$latest" >> "$GITHUB_OUTPUT"
 
       - name: 运行流水线（--apply + 机器可读报告）
         id: pipe
@@ -315,7 +314,6 @@ jobs:
           env.DRY_RUN != '1'
         env:
           V: ${{ steps.ver.outputs.next }}
-          PREV: ${{ steps.ver.outputs.prev }}
         run: |
           set -euo pipefail
           git config user.name "$BOT_NAME"
@@ -352,18 +350,9 @@ jobs:
           git push --atomic origin HEAD:main "refs/tags/$V"
           echo "已推送 ${SHA}（tag ${V}）"
 
-          : > "$RUNNER_TEMP/notes.md"
-          if [ -n "$PREV" ]; then
-            git log --reverse --format=%s "$PREV"..HEAD >> "$RUNNER_TEMP/notes.md"
-            printf '\n**Full Changelog**: https://github.com/%s/compare/%s...%s\n' \
-              "$GITHUB_REPOSITORY" "$PREV" "$V" >> "$RUNNER_TEMP/notes.md"
-          else
-            printf '首个发布\n' >> "$RUNNER_TEMP/notes.md"
-          fi
-          cat "$RUNNER_TEMP/notes.md"
-
+          subject=$(git log -1 --format=%s "$SHA")
           # --verify-tag：tag 必须已存在且由上面这一行创建，不让 gh 自行决定指向
-          gh release create "$V" --title "$V" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
+          gh release create "$V" --title "$V" --notes "$subject" --verify-tag
 
       - name: 补齐所有缺失的 Release（历史遗留 + 上轮失败）
         # 与其它写入步骤同一门控：本轮有未知 objectid 时「整轮零写入」，
@@ -379,11 +368,8 @@ jobs:
           # 本轮发 0.3.6 → 下轮只看 0.3.6，0.3.5 再也补不上）。
           #
           # 判据只看 tag 自身：提交作者是 bot 且标题以「新增 」开头（bot 的发版提交）。
-          previous_tag=""
           backfilled=0
           while IFS= read -r V; do
-            prev=$previous_tag
-            previous_tag=$V
             author=$(git log -1 --format=%ae "$V" 2>/dev/null || true)
             subject=$(git log -1 --format=%s "$V" 2>/dev/null || true)
             [ "$author" = "$BOT_EMAIL" ] || continue
@@ -399,15 +385,7 @@ jobs:
               git push origin "refs/tags/$V"
               echo "已补推 tag $V"
             fi
-            : > "$RUNNER_TEMP/notes.md"
-            if [ -n "$prev" ]; then
-              git log --reverse --format=%s "$prev".."$V" >> "$RUNNER_TEMP/notes.md"
-              printf '\n**Full Changelog**: https://github.com/%s/compare/%s...%s\n' \
-                "$GITHUB_REPOSITORY" "$prev" "$V" >> "$RUNNER_TEMP/notes.md"
-            else
-              printf '首个发布\n' >> "$RUNNER_TEMP/notes.md"
-            fi
-            gh release create "$V" --title "$V" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag
+            gh release create "$V" --title "$V" --notes "$subject" --verify-tag
             echo "已补发 Release $V"
             backfilled=$((backfilled + 1))
           done < <(git tag -l --sort=v:refname)
