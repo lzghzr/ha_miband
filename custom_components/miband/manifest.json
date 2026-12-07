@@ -20,5 +20,5 @@
     "pycryptodomex==3.24.1",
     "sensor-state-data==2.20.0"
   ],
-  "version": "1.0.1"
+  "version": "1.0.2"
 }
