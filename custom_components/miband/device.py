@@ -520,6 +520,22 @@ DEVICE_TYPES: dict[int, DeviceEntry] = {
         ],
         sensor=[MiBandSensorDeviceClass.BATTERY_CHARGING],
     ),
+    0x9E17: DeviceEntry(
+        model="miwear.watch.q66ys",
+        name="Smart Band 11 Genshin Impact Edition",
+        binary_sensor=[
+            MiBandBinarySensorDeviceClass.NODISTURB,
+            MiBandBinarySensorDeviceClass.SLEEP,
+            MiBandBinarySensorDeviceClass.WEARING,
+        ],
+        event=[
+            MiBandEventDeviceClass.ABNORMAL_SIGNS,
+            MiBandEventDeviceClass.DAILY_VITALITY_INDEX,
+            MiBandEventDeviceClass.MODE,
+            MiBandEventDeviceClass.SPORTS,
+        ],
+        sensor=[MiBandSensorDeviceClass.BATTERY_CHARGING],
+    ),
 }
 
 
