@@ -274,7 +274,6 @@
   },
   "miwear.watch.q61": {
     "urn": "urn:miot-spec-v2:device:watch:0000A07C:miwear-q61:1",
-    "source": "direct",
     "objects": {
       "0x4810": {"access": ["notify", "read"], "format": "uint8", "gatt-access": ["notify", "read"], "iid": 1016, "kind": "property", "service": "sleep:00007914", "siid": 2, "type": "sleep-state:000000C9", "values": {"0": ["Fall Asleep", ""], "1": ["Awake", ""]}},
       "0x4E5B": {"arguments": [{"access": [], "format": "uint32", "gatt-access": [], "piid": 1, "type": "sport-type:0000041A", "values": {"1": ["Outdoor Running", ""], "10": ["Open Water Swimming", ""], "11": ["Elliptical Machine", ""], "12": ["Yoga", ""], "13": ["Rowing Machine", ""], "14": ["Jump Rope", ""], "15": ["On Foot", ""], "2": ["Walking", ""], "3": ["Indoor Running", ""], "300": ["Stair Climbing Machine", ""], "301": ["Climb Stairs", ""], "302": ["Stepper", ""], "311": ["Physical Training", ""], "313": ["Dumbbell Training", ""], "314": ["Barbell Training", ""], "324": ["Spinning Bike", ""], "4": ["Mountaineering", ""], "6": ["Outdoor Cycling", ""], "7": ["Indoor Cycling", ""], "8": ["Free Training", ""], "9": ["Pool Swimming", ""]}}, {"access": [], "format": "uint8", "gatt-access": [], "piid": 2, "type": "sport-state:00000419", "values": {"0": ["Sport Start", ""], "1": ["Sport End", ""], "2": ["Sport Pause", ""], "3": ["Sport Continue", ""]}}], "iid": 1091, "kind": "event", "service": "motion-data:00007867", "siid": 3, "type": "sport-state-change:000050CC"},
@@ -288,7 +287,6 @@
   },
   "miwear.watch.q61lte": {
     "urn": "urn:miot-spec-v2:device:watch:0000A07C:miwear-q61lte:1",
-    "source": "direct",
     "objects": {
       "0x4810": {"access": ["notify", "read"], "format": "uint8", "gatt-access": ["notify", "read"], "iid": 1016, "kind": "property", "service": "sleep:00007914", "siid": 2, "type": "sleep-state:000000C9", "values": {"0": ["Fall Asleep", ""], "1": ["Awake", ""]}},
       "0x4E5B": {"arguments": [{"access": [], "format": "uint32", "gatt-access": [], "piid": 1, "type": "sport-type:0000041A", "values": {"1": ["Outdoor Running", ""], "10": ["Open Water Swimming", ""], "11": ["Elliptical Machine", ""], "12": ["Yoga", ""], "13": ["Rowing Machine", ""], "14": ["Jump Rope", ""], "15": ["On Foot", ""], "2": ["Walking", ""], "3": ["Indoor Running", ""], "300": ["Stair Climbing Machine", ""], "301": ["Climb Stairs", ""], "302": ["Stepper", ""], "311": ["Physical Training", ""], "313": ["Dumbbell Training", ""], "314": ["Barbell Training", ""], "324": ["Spinning Bike", ""], "4": ["Mountaineering", ""], "6": ["Outdoor Cycling", ""], "7": ["Indoor Cycling", ""], "8": ["Free Training", ""], "9": ["Pool Swimming", ""]}}, {"access": [], "format": "uint8", "gatt-access": [], "piid": 2, "type": "sport-state:00000419", "values": {"0": ["Sport Start", ""], "1": ["Sport End", ""], "2": ["Sport Pause", ""], "3": ["Sport Continue", ""]}}], "iid": 1091, "kind": "event", "service": "motion-data:00007867", "siid": 3, "type": "sport-state-change:000050CC"},
